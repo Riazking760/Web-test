@@ -1,0 +1,6 @@
+{
+  "name": "Ámbar Botanical — Vitamin C Serum",
+  "description": "Ámbar Botanical luxury cold-pressed blood orange Vitamin C serum storefront and dedicated store control panel.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
