@@ -150,15 +150,15 @@ const ZIP_IGNORED_DIRS = new Set([
   'dist',
   '.git',
   '.aistudio',
-  'data',
-  'public',
 ]);
+const ZIP_IGNORED_ROOT_DIRS = new Set(['data', 'public']);
 type ZipScope = 'full' | 'public' | 'admin';
 
 const ZIP_IGNORED_FILES = new Set([
   '.env',
   '.env.local',
   'package-lock.json',
+  'bun.lock',
   'PreviewToolbar.tsx',
 ]);
 
@@ -241,6 +241,7 @@ function addDirectoryToZip(
   for (const entry of entries) {
     if (entry.isDirectory()) {
       if (ZIP_IGNORED_DIRS.has(entry.name)) continue;
+      if (!zipRelPrefix && ZIP_IGNORED_ROOT_DIRS.has(entry.name)) continue;
       addDirectoryToZip(
         zip,
         path.join(dirPath, entry.name),
