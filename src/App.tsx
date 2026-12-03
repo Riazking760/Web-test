@@ -1,5 +1,6 @@
 import { Suspense, lazy, useCallback, useEffect, useState } from 'react';
 import { StorefrontPage } from './components/StorefrontPage';
+import { DEFAULT_PUBLIC_STOREFRONT } from './data/defaultStorefront';
 import type { StorefrontPublicData } from './types/store';
 
 const AdminPage = lazy(() =>
@@ -17,18 +18,20 @@ export default function App() {
   const [route, setRoute] = useState<'/' | '/admin'>(() =>
     normalizePath(window.location.pathname)
   );
-  const [storefront, setStorefront] = useState<StorefrontPublicData | null>(null);
-  const [loadError, setLoadError] = useState('');
+  const [storefront, setStorefront] = useState<StorefrontPublicData>(DEFAULT_PUBLIC_STOREFRONT);
 
   const fetchStorefront = useCallback(async () => {
     try {
       const res = await fetch('/api/storefront');
-      if (!res.ok) throw new Error('Storefront unavailable');
+      if (!res.ok) return;
+      const contentType = res.headers.get('content-type') || '';
+      if (!contentType.includes('application/json')) return;
       const data = (await res.json()) as StorefrontPublicData;
-      setStorefront(data);
-      setLoadError('');
+      if (data && data.product) {
+        setStorefront(data);
+      }
     } catch {
-      setLoadError('Unable to load storefront catalog. Please refresh.');
+      // Static-only hosting fallback uses DEFAULT_PUBLIC_STOREFRONT
     }
   }, []);
 
@@ -71,37 +74,6 @@ export default function App() {
           }}
         />
       </Suspense>
-    );
-  }
-
-  if (loadError) {
-    return (
-      <div className="flex min-h-screen items-center justify-center bg-[#E84A00] p-6 text-white">
-        <div className="max-w-md rounded-2xl border border-white/25 bg-black/20 p-8 text-center backdrop-blur-md">
-          <p className="font-display text-2xl font-semibold">Ámbar Botanical</p>
-          <p className="mt-2 text-sm text-orange-50">{loadError}</p>
-          <button
-            type="button"
-            onClick={fetchStorefront}
-            className="mt-5 cursor-pointer rounded-xl bg-white px-5 py-2.5 text-xs font-semibold text-[#C83D00]"
-          >
-            Retry
-          </button>
-        </div>
-      </div>
-    );
-  }
-
-  if (!storefront) {
-    return (
-      <div className="flex min-h-screen items-center justify-center bg-gradient-to-b from-[#FF6A00] via-[#E84A00] to-[#9E2200] text-white">
-        <div className="text-center">
-          <div className="font-display text-4xl font-semibold tracking-tight">Ámbar</div>
-          <p className="mt-2 text-xs uppercase tracking-[0.25em] text-orange-100/80">
-            Loading Botanical Atelier
-          </p>
-        </div>
-      </div>
     );
   }
 
