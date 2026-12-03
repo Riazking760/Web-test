@@ -1,6 +1,7 @@
 import crypto from 'crypto';
 import fs from 'fs';
 import path from 'path';
+import { DEFAULT_PRODUCT, DEFAULT_REVIEWS } from '../src/data/defaultStorefront.ts';
 import type {
   AdminDashboardData,
   CatalogProduct,
@@ -26,189 +27,73 @@ export interface PersistedStore {
   nextOrderNumber: number;
 }
 
-export const DATA_DIR = path.resolve(process.cwd(), 'data');
+export const DATA_DIR = process.env.VERCEL
+  ? path.join('/tmp', 'ambar-data')
+  : path.resolve(process.cwd(), 'data');
 export const UPLOADS_DIR = path.join(DATA_DIR, 'uploads');
 const STORE_PATH = path.join(DATA_DIR, 'store.json');
 
-export const DEFAULT_PRODUCT: ProductConfig = {
-  brandName: 'Ámbar',
-  productName: 'Ámbar Serum',
-  productTagline: 'Vitamin C Serum · 30 ml',
-  heroImageUrl: undefined,
-  heroHeadline: 'A brightening serum for dark spots and dullness',
-  heroSubcopy:
-    'Cold-pressed Sicilian blood orange stabilized with 15% L-Ascorbic Acid and ferulic antioxidants.',
-  storyOrangeHeadline: 'Blood orange, in a dropper.',
-  storyOrangeCopy:
-    'Harvested at peak winter ripeness near Mount Etna, every golden drop delivers bio-available Vitamin C to visibly awaken uneven skin tone.',
-  storyMacroHeadline: 'Dark spots. Uneven tone.',
-  storyMacroCopy:
-    'Targeted cellular radiance helps dissolve stubborn post-blemish marks and sun spots without stinging or stickiness.',
-  storyApplyHeadline: 'Two or three drops. Smooth them in.',
-  storyResultHeadline: 'Spots fade. Tone evens out.',
-  storyResultCopy:
-    'In a 14-day clinical panel, 94% showed brighter clarity and visibly softer dark spots with zero barrier disruption.',
-  currency: '$',
-  freeShippingThreshold: 75,
-  shippingFee: 8,
-  announcementText: '',
-  announcementVisible: false,
-  themeAccent: 'blood-orange',
-  specs: [
-    {
-      label: 'Key Actives',
-      value: '15% L-Ascorbic Acid · Sicilian Blood Orange · Ferulic Acid',
-    },
-    {
-      label: 'Skin Concerns',
-      value: 'Dark Spots · Post-Acne Marks · Dullness · Uneven Tone',
-    },
-    {
-      label: 'Texture',
-      value: 'Weightless Amber Elixir · Fast Absorbing · Non-Comedogenic',
-    },
-    {
-      label: 'Origin',
-      value: 'Cold-Pressed Botanical Extract · Catania, Sicily',
-    },
-  ],
-  clinicalPillars: [
-    {
-      title: 'Evens tone',
-      metric: '94% brighter clarity in 14 days',
-      description:
-        'Stabilized L-Ascorbic Acid interrupts excess melanin transfer while brightening existing dark spots.',
-    },
-    {
-      title: 'Cold-pressed pure',
-      metric: '15% clinical Vitamin C potency',
-      description:
-        'Unheated Sicilian blood orange bioflavonoids shield the formula from oxidation down to the final drop.',
-    },
-    {
-      title: '24h barrier glow',
-      metric: '+38% surface hydration retention',
-      description:
-        'Micro-weight hyaluronic complex locks in a luminous glass-skin finish without oiliness.',
-    },
-  ],
-  variants: [
-    {
-      id: 'var-30ml',
-      label: 'Standard Dropper',
-      volume: '30 ml',
-      price: 68,
-      stock: 42,
-      sku: 'AMB-VC-30',
-      note: '60-day supply',
-    },
-    {
-      id: 'var-50ml',
-      label: 'Atelier Reserve',
-      volume: '50 ml',
-      price: 98,
-      stock: 28,
-      sku: 'AMB-VC-50',
-      note: '100-day supply',
-    },
-    {
-      id: 'var-duo',
-      label: 'Refill Duo',
-      volume: '2 × 30 ml',
-      price: 118,
-      stock: 16,
-      sku: 'AMB-VC-DUO',
-      note: 'Save $18',
-    },
-  ],
-  socialLinks: [],
-};
-
-const DEFAULT_REVIEWS: Review[] = [
-  {
-    id: 'rev-1',
-    author: 'Elena Castellanos',
-    location: 'Madrid, ES',
-    skinType: 'Combination · Hyperpigmentation',
-    rating: 5,
-    headline: 'Faded two years of stubborn sun spots in three weeks',
-    body: 'Most Vitamin C serums turn orange on my shelf or sting around my nose. Ámbar absorbs like silk in five seconds and left my cheekbones noticeably clearer before I finished half the bottle.',
-    verified: true,
-    visible: true,
-    createdAt: '2026-10-18T10:30:00.000Z',
-  },
-  {
-    id: 'rev-2',
-    author: 'Nadia Chowdhury',
-    location: 'London, UK',
-    skinType: 'Sensitive · Post-Acne Marks',
-    rating: 5,
-    headline: 'Zero irritation and an immediate lit-from-within finish',
-    body: 'Two drops after misting is all I need. The subtle blood orange aroma is completely natural and my post-blemish marks faded twice as fast as with niacinamide alone.',
-    verified: true,
-    visible: true,
-    createdAt: '2026-11-02T14:15:00.000Z',
-  },
-  {
-    id: 'rev-3',
-    author: 'Sora Takahashi',
-    location: 'Tokyo, JP',
-    skinType: 'Dry · Dullness',
-    rating: 5,
-    headline: 'The texture feels like liquid amber rather than sticky water',
-    body: 'Sits seamlessly underneath sunscreen and makeup without pilling. My morning complexion looks rested even after long studio hours.',
-    verified: true,
-    visible: true,
-    createdAt: '2026-11-19T08:45:00.000Z',
-  },
-];
+function createFreshStore(): PersistedStore {
+  return {
+    product: structuredClone(DEFAULT_PRODUCT),
+    catalogProducts: [],
+    orders: [],
+    reviews: structuredClone(DEFAULT_REVIEWS),
+    adminCredential: null,
+    nextOrderNumber: 1001,
+  };
+}
 
 function ensureStoreFile(): PersistedStore {
-  if (!fs.existsSync(DATA_DIR)) {
-    fs.mkdirSync(DATA_DIR, { recursive: true });
-  }
-  if (!fs.existsSync(UPLOADS_DIR)) {
-    fs.mkdirSync(UPLOADS_DIR, { recursive: true });
-  }
-  if (!fs.existsSync(STORE_PATH)) {
-    const initial: PersistedStore = {
-      product: structuredClone(DEFAULT_PRODUCT),
-      catalogProducts: [],
-      orders: [],
-      reviews: structuredClone(DEFAULT_REVIEWS),
-      adminCredential: null,
-      nextOrderNumber: 1001,
+  try {
+    if (!fs.existsSync(DATA_DIR)) {
+      fs.mkdirSync(DATA_DIR, { recursive: true });
+    }
+    if (!fs.existsSync(UPLOADS_DIR)) {
+      fs.mkdirSync(UPLOADS_DIR, { recursive: true });
+    }
+    if (!fs.existsSync(STORE_PATH)) {
+      const initial = createFreshStore();
+      fs.writeFileSync(STORE_PATH, JSON.stringify(initial, null, 2), 'utf8');
+      return initial;
+    }
+    const raw = fs.readFileSync(STORE_PATH, 'utf8');
+    const parsed = JSON.parse(raw) as Partial<PersistedStore>;
+    return {
+      product: {
+        ...structuredClone(DEFAULT_PRODUCT),
+        ...(parsed.product ?? {}),
+        socialLinks: Array.isArray(parsed.product?.socialLinks)
+          ? parsed.product.socialLinks
+          : [],
+      },
+      catalogProducts: Array.isArray(parsed.catalogProducts) ? parsed.catalogProducts : [],
+      orders: Array.isArray(parsed.orders) ? parsed.orders : [],
+      reviews: Array.isArray(parsed.reviews)
+        ? parsed.reviews
+        : structuredClone(DEFAULT_REVIEWS),
+      adminCredential: parsed.adminCredential ?? null,
+      nextOrderNumber:
+        typeof parsed.nextOrderNumber === 'number' ? parsed.nextOrderNumber : 1001,
     };
-    fs.writeFileSync(STORE_PATH, JSON.stringify(initial, null, 2), 'utf8');
-    return initial;
+  } catch {
+    return createFreshStore();
   }
-  const raw = fs.readFileSync(STORE_PATH, 'utf8');
-  const parsed = JSON.parse(raw) as Partial<PersistedStore>;
-  return {
-    product: {
-      ...structuredClone(DEFAULT_PRODUCT),
-      ...(parsed.product ?? {}),
-      socialLinks: Array.isArray(parsed.product?.socialLinks)
-        ? parsed.product.socialLinks
-        : [],
-    },
-    catalogProducts: Array.isArray(parsed.catalogProducts) ? parsed.catalogProducts : [],
-    orders: Array.isArray(parsed.orders) ? parsed.orders : [],
-    reviews: Array.isArray(parsed.reviews) ? parsed.reviews : structuredClone(DEFAULT_REVIEWS),
-    adminCredential: parsed.adminCredential ?? null,
-    nextOrderNumber: typeof parsed.nextOrderNumber === 'number' ? parsed.nextOrderNumber : 1001,
-  };
 }
 
 let storeCache: PersistedStore = ensureStoreFile();
 
 function saveStore(): void {
-  if (!fs.existsSync(DATA_DIR)) {
-    fs.mkdirSync(DATA_DIR, { recursive: true });
+  try {
+    if (!fs.existsSync(DATA_DIR)) {
+      fs.mkdirSync(DATA_DIR, { recursive: true });
+    }
+    const tmpPath = `${STORE_PATH}.tmp`;
+    fs.writeFileSync(tmpPath, JSON.stringify(storeCache, null, 2), 'utf8');
+    fs.renameSync(tmpPath, STORE_PATH);
+  } catch {
+    // Continue safely with in-memory cache if filesystem is ephemeral/read-only
   }
-  const tmpPath = `${STORE_PATH}.tmp`;
-  fs.writeFileSync(tmpPath, JSON.stringify(storeCache, null, 2), 'utf8');
-  fs.renameSync(tmpPath, STORE_PATH);
 }
 
 export function getPublicStorefront(): StorefrontPublicData {
@@ -352,7 +237,6 @@ export function createOrder(input: {
     });
   }
 
-  // Deduct stock atomically after validation
   for (const item of resolvedItems) {
     const variant = storeCache.product.variants.find((v) => v.id === item.variantId);
     if (variant) {
@@ -472,8 +356,6 @@ export function deleteReview(reviewId: string): boolean {
   saveStore();
   return true;
 }
-
-// --- Admin Authentication Helpers ---
 
 export function getEnvAdminPasscode(): string {
   return (process.env.ADMIN_PASSCODE ?? '').trim();
